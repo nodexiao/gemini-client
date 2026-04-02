@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src https://gemini.google.com; img-src 'self' data: https:; connect-src 'self' https://gemini.google.com;">
+  <title>GeminiD</title>
+  <style id="neon-style">
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a1a;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    /* ===== TITLE BAR ===== */
+    .title-bar {
+      height: 38px;
+      background: linear-gradient(135deg, #0a0a1a 0%, #120824 40%, #0a1a24 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      -webkit-app-region: drag;
+      padding: 0 16px;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 9999;
+      border-bottom: 1px solid rgba(255, 0, 255, 0.08);
+    }
+
+    /* Animated neon top border */
+    .title-bar::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg,
+        #ff00ff, #8800ff, #00ffff, #00ff88, #ffff00, #ff00ff
+      );
+      background-size: 400% 100%;
+      animation: neonFlow 4s linear infinite;
+    }
+
+    @keyframes neonFlow {
+      0%   { background-position: 0% 50%; }
+      100% { background-position: 400% 50%; }
+    }
+
+    .title-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .app-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #ff00ff, #00ffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 900;
+      color: #000;
+      box-shadow: 0 0 10px rgba(255,0,255,0.5), 0 0 20px rgba(0,255,255,0.3);
+    }
+
+    .title-text {
+      font-size: 13px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #ff00ff, #00ffff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .title-center {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 2px;
+    }
+
+    .window-controls {
+      display: flex;
+      gap: 10px;
+      -webkit-app-region: no-drag;
+    }
+
+    .win-btn {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+
+    .win-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .win-btn:hover::after {
+      opacity: 1;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .btn-close { background: #ff5f57; color: #5f0000; }
+    .btn-min   { background: #ffbd2e; color: #5f4000; }
+    .btn-max   { background: #28c840; color: #005f00; }
+
+    .btn-close:hover { background: #ff3b30; box-shadow: 0 0 12px #ff3b30; }
+    .btn-min:hover   { background: #ffcc00; box-shadow: 0 0 12px #ffcc00; }
+    .btn-max:hover   { background: #32d74b; box-shadow: 0 0 12px #32d74b; }
+
+    /* ===== WEBVIEW AREA ===== */
+    .webview-wrapper {
+      position: fixed;
+      top: 38px; left: 0; right: 0; bottom: 0;
+    }
+
+    /* Neon glow inner border */
+    .webview-wrapper::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 1px solid rgba(0, 255, 255, 0.06);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    webview {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* ===== CORNER ACCENTS ===== */
+    .corner {
+      position: fixed;
+      width: 80px;
+      height: 80px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .corner-tl {
+      top: 38px; left: 0;
+      border-top: 2px solid #ff00ff;
+      border-left: 2px solid #ff00ff;
+      box-shadow: inset 5px 5px 20px rgba(255,0,255,0.15);
+      animation: cornerGlow 3s ease-in-out infinite alternate;
+    }
+
+    .corner-tr {
+      top: 38px; right: 0;
+      border-top: 2px solid #00ffff;
+      border-right: 2px solid #00ffff;
+      box-shadow: inset -5px 5px 20px rgba(0,255,255,0.15);
+      animation: cornerGlow 3s ease-in-out infinite alternate-reverse;
+    }
+
+    .corner-bl {
+      bottom: 0; left: 0;
+      border-bottom: 2px solid #00ffff;
+      border-left: 2px solid #00ffff;
+      box-shadow: inset 5px -5px 20px rgba(0,255,255,0.15);
+      animation: cornerGlow 3s ease-in-out infinite alternate-reverse;
+    }
+
+    .corner-br {
+      bottom: 0; right: 0;
+      border-bottom: 2px solid #ff00ff;
+      border-right: 2px solid #ff00ff;
+      box-shadow: inset -5px -5px 20px rgba(255,0,255,0.15);
+      animation: cornerGlow 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes cornerGlow {
+      from { opacity: 0.3; }
+      to   { opacity: 1; }
+    }
+
+    /* ===== AMBIENT GLOW ===== */
+    .ambient-glow {
+      position: fixed;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+      filter: blur(80px);
+      opacity: 0.15;
+      animation: floatGlow 8s ease-in-out infinite alternate;
+    }
+
+    .glow-1 {
+      top: -100px; left: -100px;
+      background: #ff00ff;
+    }
+
+    .glow-2 {
+      bottom: -100px; right: -100px;
+      background: #00ffff;
+      animation-delay: -4s;
+    }
+
+    @keyframes floatGlow {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(50px, 50px) scale(1.2); }
+    }
+
+    /* ===== LOADING SCREEN ===== */
+    .loading-screen {
+      position: fixed;
+      inset: 0;
+      background: #0a0a1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      transition: opacity 0.5s;
+    }
+
+    .loading-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loading-logo {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #ff00ff, #00ffff);
+      box-shadow: 0 0 40px rgba(255,0,255,0.5), 0 0 80px rgba(0,255,255,0.3);
+      animation: logoPulse 1.5s ease-in-out infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #000;
+    }
+
+    @keyframes logoPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 40px rgba(255,0,255,0.5), 0 0 80px rgba(0,255,255,0.3); }
+      50% { transform: scale(1.08); box-shadow: 0 0 60px rgba(255,0,255,0.7), 0 0 100px rgba(0,255,255,0.5); }
+    }
+
+    .loading-text {
+      margin-top: 20px;
+      font-size: 14px;
+      color: rgba(255,255,255,0.5);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .loading-dots::after {
+      content: '';
+      animation: dots 1.5s steps(4, end) infinite;
+    }
+
+    @keyframes dots {
+      0%   { content: ''; }
+      25%  { content: '.'; }
+      50%  { content: '..'; }
+      75%  { content: '...'; }
+      100% { content: ''; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient background glow -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+
+  <!-- Loading screen -->
+  <div class="loading-screen" id="loadingScreen">
+    <div class="loading-logo">G</div>
+    <div class="loading-text">Loading<span class="loading-dots"></span></div>
+  </div>
+
+  <!-- Title bar -->
+  <div class="title-bar">
+    <div class="title-left">
+      <div class="app-icon">G</div>
+      <span class="title-text">GeminiD</span>
+    </div>
+    <div class="title-center">✦ DOPAMINE MODE ✦</div>
+    <div class="window-controls">
+      <button class="win-btn btn-min" id="btnMin" title="最小化"></button>
+      <button class="win-btn btn-max" id="btnMax" title="最大化"></button>
+      <button class="win-btn btn-close" id="btnClose" title="关闭"></button>
+    </div>
+  </div>
+
+  <!-- Webview -->
+  <div class="webview-wrapper">
+    <webview
+      id="geminiWebview"
+      src="https://gemini.google.com"
+      partition="persist:gemini"
+      allowpopups
+    ></webview>
+  </div>
+
+  <!-- Corner accents -->
+  <div class="corner corner-tl"></div>
+  <div class="corner corner-tr"></div>
+  <div class="corner corner-bl"></div>
+  <div class="corner corner-br"></div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    // Window controls
+    document.getElementById('btnMin').addEventListener('click', () => {
+      ipcRenderer.send('window-minimize');
+    });
+
+    document.getElementById('btnMax').addEventListener('click', () => {
+      ipcRenderer.send('window-maximize');
+    });
+
+    document.getElementById('btnClose').addEventListener('click', () => {
+      ipcRenderer.send('window-close');
+    });
+
+    // Hide loading screen when webview finishes loading
+    const webview = document.getElementById('geminiWebview');
+    const loadingScreen = document.getElementById('loadingScreen');
+
+    webview.addEventListener('did-finish-load', () => {
+      // Inject CSS to hide Gemini logos
+      webview.insertCSS(HIDE_GEMINI_CSS);
+      // Hide loading screen
+      loadingScreen.classList.add('hidden');
+      setTimeout(() => loadingScreen.style.display = 'none', 500);
+    });
+
+    // Also inject after page nav (Gemini is SPA)
+    webview.addEventListener('did-navigate', () => {
+      webview.insertCSS(HIDE_GEMINI_CSS);
+    });
+
+    const HIDE_GEMINI_CSS = `
+      /* Hide Google/Gemini top bar logos and brand elements */
+      [aria-label="Google"],
+      [aria-label="Google Gemini"],
+      [aria-label="Go to Google Home"],
+      header a[href="/"],
+      .gb_za, .gb_ve, .gb_he, .gb_ya, .gb_Ta,
+      header img[height="24"],
+      header svg[width="24"],
+      header svg[height="24"],
+      a[aria-label="Google"],
+      img[src*="product_logo"],
+      img[src*="logo_google"],
+      [class*="ProductLogo"],
+      [class*="GoogleLogo"],
+      [class*="gemini-logo"],
+      [data-hide="logo"],
+      /* Common header brand areas */
+      header > div:first-child > a,
+      header > div:first-child > div,
+      header nav + div,
+      /* Specific Gemini header */
+      header .HvGmJc,
+      header .l CoeZ5d,
+      header .P1eWbc,
+      /* Google bar */
+      #gb > div:nth-child(1),
+      #gb > div:nth-child(2),
+      #gb > div:nth-child(3) {
+        visibility: hidden !important;
+        display: none !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        height: 0 !important;
+        overflow: hidden !important;
+      }
+
+      /* Compact the header to remove gap */
+      header {
+        max-height: 4px !important;
+        overflow: hidden !important;
+        padding: 0 !important;
+        min-height: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        visibility: hidden !important;
+      }
+
+      body {
+        padding-top: 0 !important;
+      }
+    `;
+  </script>
+
+</body>
+</html>

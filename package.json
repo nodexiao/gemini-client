@@ -1,0 +1,44 @@
+{
+  "name": "gemini-client",
+  "version": "1.0.0",
+  "description": "多巴胺风格 Gemini 桌面客户端",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --dir",
+    "build:mac": "electron-builder --mac --dir",
+    "build:win": "electron-builder --win --dir",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:all": "electron-builder --mac --win"
+  },
+  "keywords": ["electron", "gemini", "desktop"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^36.0.0",
+    "electron-builder": "^26.8.1"
+  },
+  "dependencies": {},
+  "build": {
+    "appId": "com.dopamine.gemini",
+    "productName": "GeminiD",
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": ["dir", "zip"],
+      "icon": "icon.icns"
+    },
+    "win": {
+      "target": ["dir", "nsis"],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
